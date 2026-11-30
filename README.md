@@ -231,10 +231,22 @@ Including a short three- or four-bullet note like this keeps expectations clear 
 - **Authenticated endpoint roaming:** A collaborator's active reply address is updated strictly *after* Poly1305 verification succeeds, supporting IPv6 Privacy Extensions without allowing unauthenticated spoofing.
 - **Hardened Rust implementation:** `#![forbid(unsafe_code)]`, standard-library-only cryptographic and protocol core (`src/ramen_tunnel.rs`), zero-heap 2-byte `RMN-<code>` error paths in production-release builds (logging terse codes to `ramen_error.log` with no personal data), symlink rejection across pad, share, and log files, and three-boundary filtering of terminal control and Unicode bidirectional override characters.
 
+---
+
+### More About:
+Ramen is a pilot project testing out the (at the time, 11/2026) new Google Gemini Neon model, largely as a Frankinshtein combination of these existing code bases and convensions, with some new updates (such as 'Bottom-Up OTP', concieved and designed by me, not passive Gen-AI): 
+- https://github.com/lineality/padnet_otp
+- https://github.com/lineality/tunnels
+- https://github.com/lineality/modes_and_case_handling
+And less directly more, including:
+- https://github.com/lineality/nibble_script_optimized_char_encoding
+- https://github.com/lineality/uma_productivity_collaboration_tool
+- https://github.com/lineality/ff_file_manager_minimal_rust
+- https://github.com/lineality/lines_editor
 
 ---
 
-# ~Install
+# Appendix 1: ~Install
 
 ## 1. local/bin method
 - compile or otherwise get a binary/executible
