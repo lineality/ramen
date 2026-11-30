@@ -186,43 +186,46 @@ You can edit `self_display_name`, `peer_N_display_name`, and the RGB palette key
 ---
 
 
-## Security Under the Hood: Security Threats (Largely written by Gemini Neon)
-
+## Security Under the Hood: Ways that Ramen's Design Tries to Account for Known Security Threats 
+- (This summary-section mostly written by Gemini Neon, based on code and docs.)
+- "RMN" Below refers to the specific error-code within Ramen.
+ 
 #### Cryptographic and Wire-Level Attacks
 * **Eavesdropping and "Harvest Now, Decrypt Later" (including future quantum computers):** Each packet body is encrypted with a unique 96-byte One-Time Pad slice drawn from `/dev/urandom`, with strictly separate send and receive pad directories (`RMN-114`) so no pad bytes are ever reused.
-* **Known-Plaintext and Bit-Flipping (Message Malleability) Attacks:** Plain XOR One-Time Pads are normally vulnerable to attackers flipping ciphertext bits to alter known plaintext. Ramen prevents this by authenticating every 118-byte datagram (header plus ciphertext) with a single-use 32-byte RFC 8439 **Poly1305** key in Encrypt-then-MAC order, rejecting any single-bit modification (`RMN-34`).
-* **Authentication Timing Side-Channel Attacks:** Poly1305 tag verification runs in constant time across all 16 bytes without early exit, preventing attackers from inferring tag bytes by measuring response timing.
-* **Message-Length Fingerprinting (Within a Single Packet):** Every wire datagram is padded to a fixed 118 bytes (94-byte zero-padded payload before encryption), hiding the exact byte length of short messages.
+* **Guarding Against Known-Plaintext and Bit-Flipping (Message Malleability) Attacks:** Plain XOR One-Time Pads are normally vulnerable to attackers flipping ciphertext bits to alter known plaintext. Ramen prevents this by authenticating every 118-byte datagram (header plus ciphertext) with a single-use 32-byte RFC 8439 **Poly1305** key in Encrypt-then-MAC order, rejecting any single-bit modification (`RMN-34`).
+* **Guarding Against Authentication Timing Side-Channel Attacks:** Poly1305 tag verification runs in constant time across all 16 bytes without early exit, preventing attackers from inferring tag bytes by measuring response timing.
+* **Guarding Against Message-Length Meta-Data Analysis**: Message-Length Fingerprinting (Within a Single Packet): Every wire datagram is padded to a fixed 118 bytes (94-byte zero-padded payload before encryption), hiding the exact byte length of short messages. In some cases message length leaks information about the content; if length is standardized this attack surface is removed. 
 * **Covert Trailing-Byte Injection and Malformed Unicode:** After authentication and decryption, Ramen enforces strict NUL-tail padding (`RMN-36`, rejecting any non-zero byte after the first padding zero) and strict UTF-8 validation (`RMN-35`).
 
 #### Replay, Delay, Ordering, and Censorship Attacks
-* **Replay Attacks:** Previously captured authentic packets cannot be replayed because the receiver burns each authenticated pad line immediately after verification (`RMN-164`), and older captures fail fast against the timestamp and lookback filters before disk access.
-* **Delayed-Message (Hold-and-Release) Attacks:** Packets held back by a network adversary are dropped by the circular 12-bit timestamp window (`±30` seconds, `RMN-32`), pruned permanently once they fall more than 8 packets behind (`RMN-33`), or flagged as a broken chain (`✕`) if held past the 2-second delay escrow timeout.
-* **Silent Packet Dropping and Selective Censorship:** Missing packets and history divergence between sender and receiver are surfaced via contiguous index tracking and the encrypted commutative Pearson rolling check-byte. A broken chain turns the lane traffic light red (`✕`) and stays red until both humans agree to a two-party reset handshake (`Esc -> [peer #]`).
-* **Out-of-Order Flood and Memory Exhaustion:** Network jitter is absorbed inside a fixed 8-slot, 2-second delay escrow (`RAMEN_ESCROW_CAPACITY = 8`); larger gaps or floods cannot grow memory unboundedly and immediately flag the lane as broken.
+* **Guarding Against Replay Attacks:** Previously captured authentic packets cannot be replayed because the receiver burns each authenticated pad line immediately after verification (`RMN-164`), and older captures fail fast against the timestamp and lookback filters before disk access.
+* **Guarding Against Delayed-Message (Hold-and-Release) Attacks:** E.g. If a person say's "Yes, I agree." in one part of a conversation, but an attacker 'holds' that packet in order to 'release' it at a later time (where it has a different contextual meaning). Packets that are out of sequence, (e.g. because they are held back), should be blocked (packet dropped) by any of several guards: the circular 12-bit timestamp window (`±30` seconds, `RMN-32`); pruned permanently once they fall more than 8 packets behind (`RMN-33`); flagged as a broken chain (`✕`) if held past the 2-second delay escrow timeout.
+* **Guarding Against Silent Packet Dropping and Selective Censorship:** There is a 'rolling hash' check kept and exchanged by sender and receiver, for checking that the remote-collaborator's message-history exactly matches what should be the exact local-user message history; any difference in this history of packets is identified in the TUI by the health-traffic-light at the top of that lane turning from a green to a red. Missing packets and history divergence between sender and receiver are surfaced via contiguous index tracking and the encrypted commutative Pearson rolling check-byte. A broken chain turns the lane traffic light red (`✕`) and stays red until both humans agree to a two-party reset handshake (`Esc -> [peer #]`). This 'chain sync' can be reset if both parties agree to do so (but not by a single party alone, e.g. to cover-up an issue); e.g. a packet might simply be lost due to various network issues. 
+* **Guarding Against Out-of-Order Flood and Memory Exhaustion:** Network jitter is absorbed inside a fixed 8-slot, 2-second delay escrow (`RAMEN_ESCROW_CAPACITY = 8`); larger gaps or floods cannot grow memory unboundedly and immediately flag the lane as broken.
 
 #### Network Spoofing and Denial-of-Service Attacks
-* **Spoofed-Packet Pad-Exhaustion Denial of Service:** Because pad destruction is asymmetric—the receiver reads its pad line non-destructively and burns it *only* after Poly1305 authentication passes—an internet attacker sending forged packets cannot destroy or exhaust a receiver's One-Time Pad. Junk frames are also dropped before disk access on wrong length (`RMN-30`), unknown sender identifier (`RMN-31`), stale timestamp (`RMN-32`), and lookback violation (`RMN-33`).
-* **Reply-Address Hijacking (Source-IP Spoofing):** Authenticated Endpoint Roaming updates a collaborator's active reply address strictly *after* Poly1305 verification succeeds, allowing legitimate IPv6 Privacy Extension address rotation while blocking unauthenticated spoofing.
+* **Guarding Against Spoofed-Packet Pad-Exhaustion Denial of Service:** Because pad destruction is asymmetric—the receiver reads its pad line non-destructively and burns it *only* after Poly1305 authentication passes—an internet attacker sending forged packets cannot destroy or exhaust a receiver's One-Time Pad. Junk frames are also dropped before disk access on wrong length (`RMN-30`), unknown sender identifier (`RMN-31`), stale timestamp (`RMN-32`), and lookback violation (`RMN-33`).
+* **Guarding Against Reply-Address Hijacking (Source-IP Spoofing):** Authenticated Endpoint Roaming updates a collaborator's active reply address strictly *after* Poly1305 verification succeeds, allowing legitimate IPv6 Privacy Extension address rotation while blocking unauthenticated spoofing.
 
 #### Host, Filesystem, Terminal, and Implementation Attacks
-* **Lingering Key Material and Crash-Induced Pad Reuse:** Used pad lines are zero-overwritten and flushed to disk (`sync_all`) before tail truncation, `<profile>/share/` is automatically zero-overwritten and deleted on boot before opening any socket, and crash recovery skips any trailing zeroed slot so a pad line is never reused after power loss. All-zero entropy blocks are also rejected during generation.
-* **Terminal Escape-Sequence Injection and Visual Spoofing:** Three-boundary filtering (local keyboard/paste input, wire encode/decode `RMN-40`, vertical lane display, and display names) blocks C0 controls (`Escape`, `Bell`, `Tab`, `Backspace`, `Carriage Return`, `Line Feed`), `Delete`, 8-bit C1 terminal command introducers (`0x80..=0x9F`), Unicode bidirectional text-reversing overrides, and `Control`/`Alt` chords.
-* **Symlink Redirection and Path Traversal:** Pad page files (`RMN-170`), `share/` cleanup (`RMN-171`), profile directory walking, and `ramen_error.log` (`RMN-308`) all reject symbolic links before opening or wiping files; `RamenAbsolutePath` rejects relative paths and `..` traversal components (`RMN-118`).
-* **Configuration Shadowing and Parser Denial of Service:** The zero-heap `ramen.toml` scanner enforces a hard byte-scan ceiling (`RMN-137`) and scans to end-of-file to reject duplicate keys (`RMN-143`).
-* **Information and Personal-Data Leakage in Production Errors:** Production-release binaries compile out `Debug`, `Display`, `eprintln!`, and panic text (silent panic hook), logging and displaying strictly 2-byte `RMN-<code>` codes with zero file paths, IP addresses, or message content.
-* **Memory Corruption, Panics, and Value Tampering:** `#![forbid(unsafe_code)]`, strict Clippy bans on panicking operations and unchecked arithmetic, bounded loops/channels, and bitwise-complement integrity rechecks on validated custom types (`RMN-401` through `RMN-414`).
+* **Guarding Against Lingering Key Material and Crash-Induced Pad Reuse:** Used pad lines are zero-overwritten and flushed to disk (`sync_all`) before tail truncation, `<profile>/share/` is automatically zero-overwritten and deleted on boot before opening any socket, and crash recovery skips any trailing zeroed slot so a pad line is never reused after power loss. All-zero entropy blocks are also rejected during generation.
+* **Guarding Against Terminal Escape-Sequence Injection and Visual Spoofing:** Three-boundary filtering (local keyboard/paste input, wire encode/decode `RMN-40`, vertical lane display, and display names) blocks C0 controls (`Escape`, `Bell`, `Tab`, `Backspace`, `Carriage Return`, `Line Feed`), `Delete`, 8-bit C1 terminal command introducers (`0x80..=0x9F`), Unicode bidirectional text-reversing overrides, and `Control`/`Alt` chords.
+* **Guarding Against Symlink Redirection and Path Traversal:** Pad page files (`RMN-170`), `share/` cleanup (`RMN-171`), profile directory walking, and `ramen_error.log` (`RMN-308`) all reject symbolic links before opening or wiping files; `RamenAbsolutePath` rejects relative paths and `..` traversal components (`RMN-118`).
+* **Guarding Against Configuration Shadowing and Parser Denial of Service:** The zero-heap `ramen.toml` scanner enforces a hard byte-scan ceiling (`RMN-137`) and scans to end-of-file to reject duplicate keys (`RMN-143`).
+* **Guarding Against Information and Personal-Data Leakage in Production Errors:** Production-release binaries compile out `Debug`, `Display`, `eprintln!`, and panic text (silent panic hook), logging and displaying strictly 2-byte `RMN-<code>` codes with zero file paths, IP addresses, or message content.
+* **Guarding Against Memory Corruption, Panics, and Value Tampering:** `#![forbid(unsafe_code)]`, strict Clippy bans on panicking operations and unchecked arithmetic, bounded loops/channels, and bitwise-complement integrity rechecks on validated custom types (`RMN-401` through `RMN-414`).
 
 
 ### Operational Boundaries (What Ramen Does Not Address)
-Including a short three- or four-bullet note like this keeps expectations clear and honest:
 
 * **Out-of-band pad handoff:** Anyone who can copy your `share/` pad files during transfer can decrypt future messages sent with that pad. Prefer direct physical handoff (such as a flash drive) or an already-trusted end-to-end encrypted transfer rather than an unencrypted third-party cloud drive.
-* **Compromised endpoint:** If an attacker already has access to a participant's computer, terminal, or disk, they can read live messages or copy unused pads.
+* **Compromised endpoint:** If an attacker already has access to a participant's computer, terminal, or disk, they can read live messages or copy unused pads. (See 'Uma' for a more extensive, if unweildy, gpg-encrypted file-system.)
 * **Network metadata:** Internet observers can still see IP addresses, UDP ports, timing, and packet volume (Ramen does not anonymize routing or emit dummy cover traffic).
 * **Flash and copy-on-write storage retention:** Zero-overwriting removes burned bytes from the filesystem, but solid-state drive wear-leveling and copy-on-write filesystems can retain old physical blocks until overwritten by the storage controller; full-disk encryption complements Ramen cleanly.
 
 ---
+
+#### Other Details 
 
 - **Fixed 118-byte frames and 128-byte pad lines:** Every datagram has a fixed wire length (`6 B` header + `96 B` One-Time Pad XOR-encrypted body + `16 B` RFC 8439 Poly1305 tag). Each 128-byte pad line supplies `96 B` of XOR keystream and a separate, single-use `32 B` Poly1305 key.
 - **Asymmetric pad destruction:** The sender zero-overwrites and tail-truncates its send line *before* transmitting. The receiver reads its receive line non-destructively, verifies the Poly1305 tag in constant time first, and zero-overwrites/burns the line *only* after authentication succeeds. This blocks packet replay while preventing spoofed packets from exhausting a receiver's pad.
@@ -247,6 +250,15 @@ And less directly more, including:
 ---
 
 # Appendix 1: ~Install
+Here, 'install' loosely means being able to call Ramen by typing 'ramen' into your terminal (as you would call rip-grep, vim, or any 'installed' application). Focusing on linux/posix, there are various ways to do this. (And you can always use the binary-executible with ./{REAL-PATH-TO-RAMEN}) without 'installing,' or by simply using cargo run in the cloned git repo.)
+
+Note: To keep your paths organized, you may want to 'install' first before you try to set up a team-network. Once 'installed' you can swap in an out debug or production-release binaries, including updated and customized binaries. 
+
+#### Three Ways to 'Install'
+1. Local/Bin Method
+2. Alias Method (my preferred method)
+3. Cargo-Install Method
+
 
 ## 1. local/bin method
 - compile or otherwise get a binary/executible
@@ -256,12 +268,6 @@ And less directly more, including:
 ```path
 home/{YOUR_USER_NAME}/.local/bin
 ```
-
-#### in android:
-```path
-data/data/com.termux/files/user/bin
-```
-
 Then running 'ramen' in a terminal should work.
 
 
@@ -270,17 +276,23 @@ Put your executable-binary somewhere, and associate that path
 with a callable keyword for your command line interface (CLI)
 so that entering that keyword calls the executable (starts the program):
 
-1. Make or get the binary executable and put it somewhere: e.g.
+1. Make or get the binary executable and put it somewhere. For file organization you can create a directory just for your Romen files e.g.
 ```path
-/home/YOURCOMPUTERNAME/ramen_tunnel/ramen
+/home/YOURCOMPUTERNAME/ramen_files/ramen
 ```
+
+(Or you could simply point to the target/ in your cloned github)
+```path
+/home/YOURCOMPUTERNAME/code/ramen/target/release-performance/ramen
+```
+
 2. Open the bash shell configuration file in a text editor. The configuration file is usually located at ~/.bashrc or ~/.bash_profile. (use whatever editor: vim, nano, hx (helix), gedit, zed, teehee, etc.)
 ```sh
 hx ~/.bashrc
 ```
-or in some systems it may be called 'bash_profile'
+(or in some posix systems it may be called 'bash_profile')
 
-3. Add an "alias" for your executable at the end of your bash file. Replace /path/to/your_executable with the path of your executable. And replace "your_keyword" with whatever you want to call Ramen by typing into your terminal. Add this line (with your details put in):
+3. Add an "alias" for your executable at the end of your bash file. Replace /path/to/your_executable with the path of your executable. And replace "your_keyword" with whatever you want to call Ramen by typing into your terminal. Add this line (with your details put in). Note: There are a few different ways to express the path.
 ```text
 alias your_keyword='/path/to/your_executable'
 ```
@@ -291,13 +303,13 @@ alias ramen='/home/COMPUTERNAME/ramen_tunnel/ramen'
 
 4. Save and close the text editor.
 - If you used nano, you can do this by pressing: Ctrl x s (control key, x key, s key)
-- If you use Helix(hx), Vim(vi), or Teehee: 'i' to type, then esc for normal mode, then :wq to write and quit
+- If you use Helix(hx), Vim(vi), or Lines: 'i' to type, then esc for normal mode, then :wq to write and quit
 
 5. Reload the bash-shell configuration file, and maybe open a new terminal, to apply and use the changes.
 ```sh
 source ~/.bashrc
 ```
-or bash_profile
+(or source ~/.bash_profile)
 
 Now you should be able to call Ramen by typing 'ramen' (or whatever you choose) into a terminal.
 
