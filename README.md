@@ -10,12 +10,10 @@
 *"2, 2, 4, and Noodles!"*
 
 #### Steps
-1. ~Install Ramen (a. run from exe, b. alias, etc.)
-- cargo build, etc.
-2. Setup 1: ramen --setup
-3. Setup 2: share IP and pads with collaborators
-- drop files into dir
-4. Run: ramen -> type stuff
+1. ~Install Ramen from git repo
+2. Setup 1: 'ramen --setup' starts Setup-Wizard
+3. Setup 2: Share IP and pads with collaborators
+4. Run: ramen -> Type Stuff
 5. Quit: esc -> q
 
 
