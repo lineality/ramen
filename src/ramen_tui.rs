@@ -1320,20 +1320,17 @@ fn run_ramen_interactive_setup_wizard() -> Result<(), RamenError> {
         return Err(RamenError::SetupStdoutWriteFailed);
     }
 
-    let _continue_ack =
-        prompt_setup_line("Press Enter to proceed to pad-handoff instructions", "")?;
+    let _continue_ack = prompt_setup_line("Press Enter to proceed to cleanup-warning:", "")?;
 
     if out
         .write_all(RAMEN_SETUP_CLEAR_BLANK_LINES.as_bytes())
         .is_err()
         || writeln!(
             out,
-            "=== Pad Handoff Instructions ===\n\
-                 IMPORTANT FOREWARNING (OTP BURN POLICY): Share the pad copies inside\n\
+            "    IMPORTANT FOREWARNING (OTP BURN POLICY): Share the pad copies inside\n\
                  {}/{}/ with your collaborators BEFORE booting Ramen.\n\
                    On startup, Ramen automatically zero-overwrites and deletes {}/{}/\n\
-                   before starting any OTP network process.\n\n\
-                 HANDOFF INSTRUCTIONS:",
+                   before starting any OTP network process.\n\n",
             profile_dir.read_absolute_path_str()?,
             RAMEN_SHARE_DIR_NAME,
             profile_dir.read_absolute_path_str()?,
@@ -1344,14 +1341,17 @@ fn run_ramen_interactive_setup_wizard() -> Result<(), RamenError> {
         return Err(RamenError::SetupStdoutWriteFailed);
     }
 
+    let _continue_ack =
+        prompt_setup_line("Press Enter to proceed to pad-handoff instructions", "")?;
+
     for (peer_name, share_path, recv_path) in share_handoff_notes.iter() {
         if writeln!(
             out,
-            "  With {}:\n\
-             \x20   - Give {} the share copy at:\n\
+            "=== Pad Handoff Instructions ===\nWith {}:\n\
+             \x20   - Give {} the share copy at:\
              \x20       {}\n\
              \x20     ({} saves it inside their profile at remote_collab/{}/{}_to_{}_pad/)\n\
-             \x20   - Place the pad {} gives you at:\n\
+             \x20   - Place the pad {} gives you at:\
              \x20       {}",
             peer_name,
             peer_name,
