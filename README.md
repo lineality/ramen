@@ -7,6 +7,8 @@
 
 ![With Noodles](/sample_data/ramen_LA_2021.webp)
 
+*"2, 2, 4, and Noodles!"*
+
 #### Steps
 1. ~Install Ramen (a. run from exe, b. alias, etc.)
 - cargo build, etc.
