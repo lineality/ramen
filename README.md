@@ -5,9 +5,7 @@
 - Ramen: It's like an instant messenger, in a terminal.
 - To configure, you manually setup (~once) with shared ip and 'pad' files with your team-members.
 
-<div align="center">
 ![With Noodles](/sample_data/ramen_LA_2021.webp)
-</div>
 
 #### Steps
 1. ~Install Ramen (a. run from exe, b. alias, etc.)
