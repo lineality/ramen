@@ -1,5 +1,5 @@
 
-**Note: This 'Ramen' project is a 3-Day Frankenshtein Experiment Build, not a tested-for-years application**
+**Note: This project \[Ramen\] is a 3-Day Frankenshtein Experiment-Build, not (yet) a tested-for-years application.**
 
 ### Ramen
 - Ramen: It's like an instant messenger, in a terminal.
@@ -8,6 +8,9 @@
 ![With Noodles](/sample_data/ramen_LA_2021.webp)
 
 *"2, 2, 4, and Noodles!"*
+
+*[See clips](https://www.youtube.com/results?search_query=bladerunner+noodles+scene)*
+
 
 #### Steps
 1. ~Install Ramen from git repo
