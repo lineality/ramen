@@ -84,15 +84,16 @@ cargo run -- --setup
 ```
 Note: Don't try to run Ramen before you are all set up.
 
-The Wizard is a bit wordy, but is should guide you through each step, including what to share with team-members and how.\
+The Wizard is a bit wordy, but it should guide you through each step, including what to share with team-members and how.
+
 - Note: 'pads' are the files used to encrypt and decrypt your files (so-named after pairs of old-fashioned paper note pads)
 
 The Wizard will set up your file-system, where you want it to be on your system:
 - A self-contained profile directory (you pick where)
-- `ramen.toml` — your profile configuration, you can modify this later if you want
-- `<you>_to_<peer>_pad/` — your outbound send pad (one for each team member)
-- `remote_collab/<peer>/` — folder(s) for the pads your collaborator gives you
-- `share/<peer>/remote_collab/<you>/<you>_to_<peer>_pad/` — per pad, a byte-identical copy to give to your team members (`<peer>`s, or 'remote-collaborators')
+- `ramen.toml` - your profile configuration, you can modify this later if you want
+- `<you>_to_<peer>_pad/` - your outbound send pad (one for each team member)
+- `remote_collab/<peer>/` - folder(s) for the pads your collaborator gives you
+- `share/<peer>/remote_collab/<you>/<you>_to_<peer>_pad/` - per pad, a byte-identical copy to give to your team members (`<peer>`s, or 'remote-collaborators')
 
 Each team-member uses one unique integer ID (`1` to `15`) and unique ASCII name: these must be the same across the ramen.toml files for every team member, so you can all sync. But you can pick a 'display-name' saying whatever you want on your own TUI.
 
