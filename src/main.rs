@@ -43,6 +43,23 @@ tail -f ramen_error.log
 
 
 tui_info_bg_rgb = "18,8,28"
+
+```
+ip -4 addr show
+```
+
+Public Internet ipv6
+```
+ip -6 addr show
+```
+
+Local Lan
+```
+ip -4 addr show```
+ip -4 addr show scope global
+```
+
+
 */
 
 #![forbid(unsafe_code)]

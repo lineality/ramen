@@ -1,5 +1,5 @@
 
-**Note: This project \[Ramen\] is a 3-Day Frankenshtein Experiment-Build, not (yet) a tested-for-years application.**
+**Note: This project \[Ramen\] is a 3-Day Frankenshtein Experiment-Build, not (yet) a thoroughly tested application.**
 
 ### Ramen
 - Ramen: It's like an instant messenger, in a terminal.
