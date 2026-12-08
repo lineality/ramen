@@ -200,7 +200,7 @@ You can edit `self_display_name`, `peer_N_display_name`, and the RGB palette key
 * **Guarding Against Known-Plaintext and Bit-Flipping (Message Malleability) Attacks:** Plain XOR One-Time Pads are normally vulnerable to attackers flipping ciphertext bits to alter known plaintext. Ramen prevents this by authenticating every 118-byte datagram (header plus ciphertext) with a single-use 32-byte RFC 8439 **Poly1305** key in Encrypt-then-MAC order, rejecting any single-bit modification (`RMN-34`).
 * **Guarding Against Authentication Timing Side-Channel Attacks:** Poly1305 tag verification runs in constant time across all 16 bytes without early exit, preventing attackers from inferring tag bytes by measuring response timing.
 * **Guarding Against Message-Length Meta-Data Analysis**: Message-Length Fingerprinting (Within a Single Packet): Every wire datagram is padded to a fixed 118 bytes (94-byte zero-padded payload before encryption), hiding the exact byte length of short messages. In some cases message length leaks information about the content; if length is standardized this attack surface is removed. 
-* **Covert Trailing-Byte Injection and Malformed Unicode:** After authentication and decryption, Ramen enforces strict NUL-tail padding (`RMN-36`, rejecting any non-zero byte after the first padding zero) and strict UTF-8 validation (`RMN-35`).
+* **Guarding Against Covert Trailing-Byte Injection and Malformed Unicode:** After authentication and decryption, Ramen enforces strict NUL-tail padding (`RMN-36`, rejecting any non-zero byte after the first padding zero) and strict UTF-8 validation (`RMN-35`).
 
 #### Replay, Delay, Ordering, and Censorship Attacks
 * **Guarding Against Replay Attacks:** Previously captured authentic packets cannot be replayed because the receiver burns each authenticated pad line immediately after verification (`RMN-164`), and older captures fail fast against the timestamp and lookback filters before disk access.
@@ -225,7 +225,7 @@ You can edit `self_display_name`, `peer_N_display_name`, and the RGB palette key
 
 * **Out-of-band pad handoff:** Anyone who can copy your `share/` pad files during transfer can decrypt future messages sent with that pad. Prefer direct physical handoff (such as a flash drive) or an already-trusted end-to-end encrypted transfer rather than an unencrypted third-party cloud drive.
 * **Compromised endpoint:** If an attacker already has access to a participant's computer, terminal, or disk, they can read live messages or copy unused pads. (See 'Uma' for a more extensive, if unweildy, gpg-encrypted file-system.)
-* **Network metadata:** Internet observers can still see IP addresses, UDP ports, timing, and packet volume (Ramen does not anonymize routing or emit dummy cover traffic).
+* **Some Network metadata:** Internet observers can still see IP addresses, UDP ports, timing, and volume of packets (Ramen does not anonymize routing or emit dummy cover traffic). (But individual packets are standard size, guarding against packet-size-metadata analysis.)
 * **Flash and copy-on-write storage retention:** Zero-overwriting removes burned bytes from the filesystem, but solid-state drive wear-leveling and copy-on-write filesystems can retain old physical blocks until overwritten by the storage controller; full-disk encryption complements Ramen cleanly.
 
 ---
@@ -234,15 +234,15 @@ You can edit `self_display_name`, `peer_N_display_name`, and the RGB palette key
 
 - **Fixed 118-byte frames and 128-byte pad lines:** Every datagram has a fixed wire length (`6 B` header + `96 B` One-Time Pad XOR-encrypted body + `16 B` RFC 8439 Poly1305 tag). Each 128-byte pad line supplies `96 B` of XOR keystream and a separate, single-use `32 B` Poly1305 key.
 - **Asymmetric pad destruction:** The sender zero-overwrites and tail-truncates its send line *before* transmitting. The receiver reads its receive line non-destructively, verifies the Poly1305 tag in constant time first, and zero-overwrites/burns the line *only* after authentication succeeds. This blocks packet replay while preventing spoofed packets from exhausting a receiver's pad.
-- **Bottom's Up page files:** Each `page_NNN` file stores 256 lines in reverse slot order so sequential consumption zero-overwrites and truncates cleanly from the end of the file, avoiding per-line filesystem block bloat and skipping any partially burned tail slot safely after a power loss.
+- **Bottom-Up page-files:** Each `page_NNN` file stores 256 lines in reverse slot order so sequential consumption zero-overwrites and truncates cleanly from the end of the file, avoiding per-line filesystem block bloat and skipping any partially burned tail slot safely after a power loss.
 - **Fail-fast filtering and session integrity:** Incoming datagrams are filtered by exact length, known collaborator ID, a circular 12-bit timestamp window (`±30` seconds), and an 8-packet out-of-order lookback window before touching disk. An 8-slot, 2-second delay escrow reorders jittered packets cleanly, while a commutative Pearson rolling check-byte detects missing packets and requires a two-party reset handshake (`Esc -> [peer #]`) to clear a broken state.
 - **Authenticated endpoint roaming:** A collaborator's active reply address is updated strictly *after* Poly1305 verification succeeds, supporting IPv6 Privacy Extensions without allowing unauthenticated spoofing.
-- **Hardened Rust implementation:** `#![forbid(unsafe_code)]`, standard-library-only cryptographic and protocol core (`src/ramen_tunnel.rs`), zero-heap 2-byte `RMN-<code>` error paths in production-release builds (logging terse codes to `ramen_error.log` with no personal data), symlink rejection across pad, share, and log files, and three-boundary filtering of terminal control and Unicode bidirectional override characters.
+- **Hardened Rust implementation:** `#![forbid(unsafe_code)]`, standard-library-only cryptographic and protocol core (`src/ramen_tunnel.rs`), zero-heap 2-byte `RMN-<code>` error paths in production-release builds (logging terse codes to `ramen_error.log` with no personal data), and (raw-terminal input-sanitizing) three-boundary filtering of terminal 'control characters' and Unicode bidirectional override characters.
 
 ---
 
 ### More About:
-Ramen is a pilot project testing out the (at the time, 11/2026) new Google Gemini Neon model, largely as a Frankinshtein combination of these existing code bases and convensions, with some new updates (such as 'Bottom-Up OTP', concieved and designed by me, not passive Gen-AI): 
+Ramen is a pilot project testing out the (at the time, 11/2026) new Google Gemini Neon model, largely as a Frankinshtein combination of these existing code bases and convensions, with some new updates (such as 'Bottom-Up OTP', conceived of and designed by me, not passive Gen-AI): 
 - https://github.com/lineality/padnet_otp
 - https://github.com/lineality/tunnels
 - https://github.com/lineality/modes_and_case_handling
