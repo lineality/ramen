@@ -25,6 +25,7 @@
 - Text-User-Interface (TUI) in terminal 
 - Vertical Japanese-style text lanes
 - Designed for kana/kanji (but any UTF-8 works)
+- Using ipv6 works across public-internet WAN connections / Using ipv4 works within LAN (Local Area) networks.
 - Encrypted with pre-shared One-Time Pads over User Datagram Protocol (UDP) 
 - Experimental: Not guaranteed to work on every platform or terminal stack
 - Built for POSIX systems (pad generation reads `/dev/urandom`)
